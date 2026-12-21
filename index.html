@@ -84,7 +84,7 @@ a.dlbtn{background:linear-gradient(110deg,var(--a),var(--b));border:0;display:fl
 a.dlbtn{box-shadow:0 7px 0 #4a2f9e,0 18px 36px #7c5cff66;transition:transform .1s,box-shadow .1s}a.dlbtn:active{transform:translateY(6px);box-shadow:0 1px 0 #4a2f9e}
 .tools{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
 .ad{margin:14px 0;text-align:center}.ad small{display:block;color:var(--mute);font-size:11px;margin-bottom:4px}
-.ad iframe.adf{width:100%;height:110px;aspect-ratio:auto;margin:0;border:1px solid var(--line);border-radius:14px;background:#141623}
+.ad iframe.adf{display:block;width:300px;height:250px;aspect-ratio:auto;margin:0 calc(50% - 150px);border:0;border-radius:0;background:#141623}
 .top-info+*{clear:both}#dlg>.ad:first-of-type{padding-top:58px;margin-top:0}
 button.dlbtn{width:100%;display:flex;align-items:center;gap:16px;text-align:left;padding:14px;border-radius:22px;margin:18px 0;background:linear-gradient(110deg,var(--a),var(--b));border:0;box-shadow:0 7px 0 #4a2f9e,0 18px 36px #7c5cff66}
 #slides>span{flex:0 0 var(--w);aspect-ratio:2/3;border-radius:20px;transform:scale(.84)}#slides>span.mid{transform:none}#slides:has(>span){justify-content:center;overflow:hidden;padding-inline:0}
@@ -197,7 +197,7 @@ $("#saved").onclick=()=>{run++;const s=saved();view("My list",s,s.length?"":"You
 let seq=0;
 function adSlot(k){
   const code=cfg.ads?.[k];if(!code||cfg.adsOn===false)return "";
-  return `<aside class="ad"><small>Advertisement</small><iframe class="adf" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" title="Advertisement" srcdoc="${esc('<base target=_blank><style>body{margin:0;display:flex;justify-content:center}img{max-width:100%}</style>'+code)}"></iframe></aside>`;
+  return `<aside class="ad"><small>Advertisement</small><iframe class="adf" width="300" height="250" scrolling="no" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" title="Advertisement" srcdoc="${esc('<base target=_blank><style>body{margin:0;width:300px;height:250px;overflow:hidden;display:flex;justify-content:center;align-items:center}img{max-width:100%;max-height:250px}</style>'+code)}"></iframe></aside>`;
 }
 async function open_(id,mode){
   const mine=++seq;if(!history.state?.m)history.pushState({m:1},"");
