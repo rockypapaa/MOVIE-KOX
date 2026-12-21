@@ -97,25 +97,126 @@ button.dlbtn{width:100%;display:flex;align-items:center;gap:16px;text-align:left
 #splash b{font-size:24px;font-weight:800;letter-spacing:.12em;background:linear-gradient(110deg,var(--a),var(--b));-webkit-background-clip:text;background-clip:text;color:transparent}
 .load{display:grid;justify-items:center;gap:16px;padding:38vh 0;color:var(--mute)}
 @media(prefers-reduced-motion:reduce){.spin:before{animation:none}}
-.empty{min-height:80vh;display:grid;place-content:center;justify-items:center;text-align:center;gap:10px;padding:90px 24px 30px}.empty p{color:var(--mute)}
+.ad{margin:14px 0;text-align:center}.ad small{display:block;color:var(--mute);font-size:11px;margin-bottom:4px}.ad iframe.adf{display:block;aspect-ratio:auto;border:0;border-radius:0;background:#141623}#dlg>.ad:first-of-type{padding-top:58px;margin-top:0}a.dlbtn,button.dlbtn{width:100%;display:flex;align-items:center}
+video{width:100%;aspect-ratio:16/9;border-radius:14px;margin-top:14px;background:#000}.eps{display:grid;gap:8px}.eps button{text-align:left;border-radius:14px}.eps [aria-pressed=true]{border-color:var(--a);background:#7c5cff3d}
 </style></head><body>
 <div id="splash" role="status" aria-label="Loading"><div class="spin"></div><b id="sn">MOVIEKOX</b></div>
-<header><a class="logo" href="./">MOVIEKOX</a></header>
-<main class="empty"><h2>No movies or shows yet</h2><p id="hd">Please check back soon.</p></main>
-<footer id="ft"></footer>
+<header><a class="logo" href="./">MOVIEKOX</a><button id="saved">My list</button><input id="q" type="search" placeholder="Search movies and shows" aria-label="Search"></header>
+<div id="home">
+<section class="hero"><div id="bg"></div>
+<div id="slides" aria-label="Featured titles"><span></span><span class="mid"></span><span></span></div><div id="dots"></div>
+<h1 id="ht"><span class="line"></span></h1><p id="hd">Movies and shows.</p>
+<div class="acts"><button class="main" id="play">▶ Watch now</button><button id="dl">⬇ Download</button></div>
+</section>
+<nav id="chips" aria-label="Categories"></nav><div id="rows"></div><p class="msg" id="none" hidden style="text-align:center">No movies or shows yet. Please check back soon.</p></div>
+<section id="results" hidden><h2 id="rt"></h2><div class="grid" id="grid"></div><p class="msg" id="st" role="status"></p></section>
+<nav id="tabbar"><button data-n="home">Home</button><button data-n="q">Search</button><button data-n="saved">My list</button></nav>
+<footer></footer>
+<dialog id="dlg"></dialog>
 <script>
 const $=s=>document.querySelector(s);
+let cfg={},items=[],heroes=[],h=0,touched=0,auto=0,st;
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const okUrl=u=>/^(https?:\/\/|\/(media|img)\/)/i.test(u||"");
+const poster=m=>okUrl(m.poster)?esc(m.poster):"data:image/gif;base64,R0lGODlhAQABAIAAABQWIwAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw==";
+const saved=()=>{try{return JSON.parse(localStorage.getItem("ml"))||[]}catch{return []}};
+const card=(m,n)=>`<button class="card" data-id="${esc(m.id)}">${n?`<i>${n}</i>`:""}<span style="display:block;min-width:0;${n?"":"width:100%"}"><span class="pic"><img loading="lazy" decoding="async" src="${poster(m)}" alt=""></span><b>${esc(m.title)}</b><small>${esc(m.year||"")}</small></span></button>`;
 const ready=()=>{const s=$("#splash");if(s){s.classList.add("done");setTimeout(()=>s.remove(),450)}};
-try{Object.keys(localStorage).filter(k=>k==="mq"||k.startsWith("f:")).forEach(k=>localStorage.removeItem(k))}catch{}
+function hero(move=true){
+  const m=heroes[h];if(!m)return;
+  $("#ht").textContent=m.title;
+  $("#hd").textContent=(m.year?m.year+". ":"")+(cfg.tagline||"");
+  $("#bg").style.backgroundImage=okUrl(m.poster)?`url("${encodeURI(m.poster)}")`:"";
+  [...$("#slides").children].forEach((x,i)=>{x.classList.toggle("on",i===h);x.classList.toggle("l",i<h);x.classList.toggle("r",i>h)});
+  [...$("#dots").children].forEach((x,i)=>x.classList.toggle("on",i===h));
+  const el=$("#slides").children[h];
+  if(move&&el){auto=Date.now();$("#slides").scrollTo({left:el.offsetLeft-($("#slides").clientWidth-el.offsetWidth)/2,behavior:"smooth"})}
+}
+$("#slides").onclick=e=>{const b=e.target.closest("[data-i]");if(!b)return;const i=+b.dataset.i;if(i===h)open_(heroes[h].id);else{h=i;touched=Date.now();hero()}};
+["pointerdown","touchstart","wheel"].forEach(n=>$("#slides").addEventListener(n,()=>{touched=Date.now();auto=0},{passive:true}));
+$("#slides").addEventListener("scroll",()=>{clearTimeout(st);st=setTimeout(()=>{
+  if(Date.now()-auto<900)return;
+  const box=$("#slides"),mid=box.scrollLeft+box.clientWidth/2,d=[...box.children].map(x=>Math.abs(x.offsetLeft+x.offsetWidth/2-mid)),i=d.indexOf(Math.min(...d));
+  if(i>=0&&i!==h){h=i;touched=Date.now();hero(false)}},120)},{passive:true});
 async function init(){
-  let cfg={};
-  try{const r=await fetch("/api/config",{signal:AbortSignal.timeout(2500)});if(r.ok)cfg=await r.json()}catch{}
+  try{const r=await fetch("/api/config",{signal:AbortSignal.timeout(6000)});if(!r.ok)throw 0;cfg=await r.json()}catch{}
   if(cfg.maintenance){document.body.innerHTML='<p class="msg" style="padding:40vh 24px;text-align:center">We are updating the site. Please check back soon.</p>';return}
-  if(cfg.notice){const n=document.createElement("p");n.className="notice";n.textContent=cfg.notice;$(".empty").prepend(n)}
+  if(cfg.notice){const n=document.createElement("p");n.className="notice";n.textContent=cfg.notice;$("#home").prepend(n);n.style.marginTop="76px"}
   if(cfg.name){document.title=cfg.name;$(".logo").textContent=cfg.name;$("#sn").textContent=cfg.name}
   if(/^#[0-9a-f]{6}$/i.test(cfg.color))document.documentElement.style.setProperty("--a",cfg.color);
-  $("#ft").textContent=cfg.name||"MOVIEKOX";
+  $("footer").textContent=cfg.name||"MOVIEKOX";
+  items=(cfg.items||[]).filter(m=>m.title&&!m.hidden).reverse();
+  if(!items.length){$(".hero").hidden=true;$("#chips").hidden=true;$("#none").hidden=false;$("#none").style.paddingTop="40vh";return ready()}
+  const picked=items.filter(m=>m.banner);
+  heroes=(picked.length?picked:items).slice(0,6);
+  $("#slides").innerHTML=heroes.map((m,i)=>`<button data-i="${i}" aria-label="${esc(m.title)}"><img decoding="async" src="${poster(m)}" alt=""></button>`).join("");
+  $("#dots").innerHTML="<i></i>".repeat(heroes.length);hero();
+  const cats=(cfg.cats||[]).filter(Boolean);
+  const rows=cats.map(c=>[c,items.filter(m=>m.cat===c)]);
+  rows.push([cats.length?"More":"All movies and shows",items.filter(m=>!cats.includes(m.cat))]);
+  rows.filter(r=>r[1].length).forEach(([name,list],i)=>{
+    const box=document.createElement("section");box.id="s"+i;
+    box.innerHTML=`<div class="head"><h2>${esc(name)}</h2><div><button data-s="-1" aria-label="Scroll left">‹</button><button data-s="1" aria-label="Scroll right">›</button></div></div><div class="row">${list.map(m=>card(m)).join("")}</div>`;
+    const chip=document.createElement("button");chip.textContent=name;chip.onclick=()=>box.scrollIntoView();
+    $("#chips").append(chip);$("#rows").append(box);
+  });
   ready();
 }
+$("#tabbar").onclick=e=>{const n=e.target.dataset.n;if(n==="home"){$("#q").value="";home();scrollTo(0,0)}else if(n==="q")$("#q").focus();else if(n)$("#saved").click()};
+document.addEventListener("click",e=>{const b=e.target.closest("[data-s]");if(b){const r=b.closest("section").querySelector(".row");r.scrollBy({left:b.dataset.s*r.clientWidth*.8,behavior:"smooth"})}});
+addEventListener("scroll",()=>$("header").classList.toggle("solid",scrollY>30),{passive:true});
+function view(title,list,msg){$("#home").hidden=true;$("#results").hidden=false;$("#rt").textContent=title;$("#grid").innerHTML=list.map(m=>card(m)).join("");$("#st").textContent=msg;scrollTo(0,0)}
+const home=()=>{$("#home").hidden=false;$("#results").hidden=true};
+$("#q").oninput=()=>{const w=$("#q").value.trim().toLowerCase();if(!w)return home();const d=items.filter(m=>m.title.toLowerCase().includes(w));view("Search results",d,d.length?"":"Nothing found. Try another name.")};
+$("#saved").onclick=()=>{const ids=saved(),s=items.filter(m=>ids.includes(m.id));view("My list",s,s.length?"":"Your list is empty. Open a title and add it.")};
+function adSlot(k){
+  const code=cfg.ads?.[k];if(!code||cfg.adsOn===false)return "";
+  const size=(n,d,max)=>Math.min(+(code.match(new RegExp(`['"]${n}['"]\\s*:\\s*(\\d+)`))?.[1]||d),max),w=size("width",320,728),h=size("height",50,600);
+  return `<aside class="ad"><small>Advertisement</small><iframe class="adf" width="${w}" height="${h}" style="width:${w}px;height:${h}px;margin:0 calc(50% - ${w/2}px)" scrolling="no" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" title="Advertisement" srcdoc="${esc('<base target=_blank><style>body{margin:0;width:'+w+'px;height:'+h+'px;overflow:hidden;display:flex;justify-content:center;align-items:center}img{max-width:100%;max-height:100%}</style>'+code)}"></iframe></aside>`;
+}
+function play(url){
+  const yt=url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([\w-]{11})/);
+  if(!yt&&(url.startsWith("/media/")||/\.(mp4|webm|ogv|m4v|mkv|mov)(\?|$)/i.test(url)))return `<video controls autoplay playsinline src="${esc(url)}"></video>`;
+  return `<iframe src="${esc(yt?"https://www.youtube.com/embed/"+yt[1]:url)}" allow="fullscreen; autoplay" allowfullscreen title="Player"></iframe>`;
+}
+const isFile=u=>u.startsWith("/media/")||/\.(mp4|webm|ogv|m4v|mkv|mov|avi)(\?|$)/i.test(u);
+function open_(id,mode){
+  const m=items.find(x=>x.id===id);if(!m)return;
+  if(!history.state?.m)history.pushState({m:1},"");
+  const d=$("#dlg"),videos=(m.videos||[]).filter(v=>okUrl(v.url)),show=m.type==="show";
+  const has=()=>saved().includes(id);
+  d.innerHTML=`<button data-x class="close" aria-label="Close">✕</button>
+  ${adSlot("top")}
+  <div class="top-info" style="--p:url('${okUrl(m.poster)?esc(encodeURI(m.poster)):""}')"><img src="${poster(m)}" alt=""><div><h3>${esc(m.title)}</h3><p>${esc(m.year||"")}</p><div class="acts"><button id="watch">▶ Watch</button><button id="sv">${has()?"Remove from my list":"Add to my list"}</button></div></div></div>
+  <div id="player"></div><p class="msg body">${esc(m.desc||"")}</p>
+  ${adSlot("mid")}<h4>${show?"Episodes":"Choose quality"}</h4><div class="${show?"eps":"quals"}">${videos.map((v,i)=>`<button data-v="${i}" aria-pressed="false"><b>${esc(v.label||(show?"Episode "+(i+1):"Video"))}</b></button>`).join("")}</div>
+  <div id="get">${videos.length?"":'<p class="msg body">No video added yet.</p>'}</div>${adSlot("bottom")}`;
+  if(!d.open)d.showModal();
+  const ads=(cfg.adsOn===false?[]:[cfg.ads?.link1,cfg.ads?.link2]).filter(x=>/^https?:\/\//i.test(x||""));let step=0,cur=0;
+  const gate=()=>{
+    const v=videos[cur];if(!v)return;
+    if(!isFile(v.url)){$("#get").innerHTML="";return}
+    if(step<ads.length){
+      $("#get").innerHTML=`<button class="main dlbtn"><i>⬇</i><span><b>Download: step ${step+1} of ${ads.length+1}</b><small>This tap opens an ad in a new tab. Then come back here.</small></span></button>`;
+      $(".dlbtn").onclick=()=>{window.open(ads[step],"_blank","noopener");step++;gate()};return;
+    }
+    $("#get").innerHTML=`<a class="btn main dlbtn" download target="_blank" rel="noopener" href="${esc(v.url+(v.url.startsWith("/media/")?"?dl=1":""))}"><i>⬇</i><span><b>Download ${esc(v.label||"")}</b></span></a>`;
+  };
+  const watch=()=>{if(videos[cur]){$("#player").innerHTML=play(videos[cur].url);$("#player").scrollIntoView({block:"center"})}};
+  const pick=i=>{cur=i;d.querySelectorAll("[data-v]").forEach(x=>x.setAttribute("aria-pressed",+x.dataset.v===i));gate()};
+  d.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{pick(+b.dataset.v);if($("#player").firstChild)watch()});
+  pick(0);
+  $("#watch").onclick=watch;if(mode==="watch")watch();
+  $("#sv").onclick=e=>{const was=has(),s=saved().filter(x=>x!==id);if(!was)s.push(id);try{localStorage.setItem("ml",JSON.stringify(s))}catch{}e.target.textContent=was?"Add to my list":"Remove from my list"};
+}
+document.addEventListener("click",e=>{const c=e.target.closest(".card");if(c)open_(c.dataset.id);if(e.target.closest("[data-x]"))$("#dlg").close()});
+$("#dlg").addEventListener("close",()=>{if($("#dlg").open)return;$("#dlg").innerHTML="";if(history.state?.m)history.back()});
+addEventListener("popstate",()=>{if($("#dlg").open)$("#dlg").close()});
+$("#play").onclick=()=>heroes[h]&&open_(heroes[h].id,"watch");
+$("#dl").onclick=()=>heroes[h]&&open_(heroes[h].id,"download");
+setInterval(()=>{
+  if(heroes.length<2||$("#dlg").open||document.hidden||$("#home").hidden||scrollY>400||Date.now()-touched<6000||matchMedia("(prefers-reduced-motion:reduce)").matches)return;
+  h=(h+1)%heroes.length;hero();
+},3500);
 init();
 </script></body></html>
